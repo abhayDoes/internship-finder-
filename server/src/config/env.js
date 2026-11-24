@@ -1,0 +1,43 @@
+const fs = require('fs');
+const path = require('path');
+const dotenv = require('dotenv');
+const { z } = require('zod');
+
+// Load .env from server/.env first if present, otherwise fall back to repo root .env.
+const serverEnvPath = path.resolve(__dirname, '../../.env');
+const rootEnvPath = path.resolve(__dirname, '../../../.env');
+
+if (fs.existsSync(serverEnvPath)) {
+  dotenv.config({ path: serverEnvPath });
+} else if (fs.existsSync(rootEnvPath)) {
+  dotenv.config({ path: rootEnvPath });
+}
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(5000),
+  MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
+  JWT_SECRET: z
+    .string()
+    .min(32, 'JWT_SECRET must be at least 32 characters long'),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+  CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL').default('http://localhost:5173'),
+  // Optional until Crustdata integration in Step 4; trimmed so empty strings become undefined.
+  CRUSTDATA_API_KEY: z
+    .string()
+    .optional()
+    .transform((val) => (val && val.trim() !== '' ? val.trim() : undefined)),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  const formattedErrors = parsed.error.issues
+    .map((issue) => `  - ${issue.path.join('.') || 'env'}: ${issue.message}`)
+    .join('\n');
+
+  console.error(`Invalid environment configuration:\n${formattedErrors}`);
+  process.exit(1);
+}
+
+module.exports = parsed.data;
