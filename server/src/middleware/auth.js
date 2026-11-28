@@ -20,7 +20,8 @@ const requireAuth = asyncHandler(async (req, _res, next) => {
     throw new AppError('Authentication required', 401);
   }
 
-  const payload = jwt.verify(token, env.JWT_SECRET);
+  // Pin HS256 to reject alg=none or asymmetric key-confusion tokens
+  const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
   if (!payload || !payload.sub || !mongoose.isValidObjectId(payload.sub)) {
     throw new AppError('Invalid authentication token', 401);
   }

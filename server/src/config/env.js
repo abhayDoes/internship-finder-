@@ -3,14 +3,16 @@ const path = require('path');
 const dotenv = require('dotenv');
 const { z } = require('zod');
 
-// Load .env from server/.env first if present, otherwise fall back to repo root .env.
-const serverEnvPath = path.resolve(__dirname, '../../.env');
-const rootEnvPath = path.resolve(__dirname, '../../../.env');
+// Load .env only outside test runs so automated tests stay isolated from local secrets.
+if (process.env.NODE_ENV !== 'test') {
+  const serverEnvPath = path.resolve(__dirname, '../../.env');
+  const rootEnvPath = path.resolve(__dirname, '../../../.env');
 
-if (fs.existsSync(serverEnvPath)) {
-  dotenv.config({ path: serverEnvPath });
-} else if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath });
+  if (fs.existsSync(serverEnvPath)) {
+    dotenv.config({ path: serverEnvPath });
+  } else if (fs.existsSync(rootEnvPath)) {
+    dotenv.config({ path: rootEnvPath });
+  }
 }
 
 const envSchema = z.object({
@@ -21,6 +23,8 @@ const envSchema = z.object({
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters long'),
   JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+  LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL').default('http://localhost:5173'),
   // Optional until Crustdata integration in Step 4; trimmed so empty strings become undefined.
   CRUSTDATA_API_KEY: z

@@ -4,6 +4,9 @@ const AppError = require('../utils/AppError');
 const { signAccessToken } = require('../utils/jwt');
 
 const BCRYPT_SALT_ROUNDS = 12;
+// Precomputed cost-12 hash used when an email is not found to reduce login timing differences.
+const DUMMY_PASSWORD_HASH =
+  '$2b$12$qxF090fiR3xh7bT0zmBg2.qLkcnuKUg6/ZrLS41gQE.lJ/5yrLDAC';
 
 /**
  * POST /api/auth/register
@@ -33,12 +36,10 @@ async function login(req, res) {
 
   // Explicitly select passwordHash because the schema marks it select: false.
   const user = await User.findOne({ email }).select('+passwordHash');
-  if (!user) {
-    throw new AppError('Invalid email or password', 401);
-  }
+  const hashToCompare = user ? user.passwordHash : DUMMY_PASSWORD_HASH;
+  const isMatch = await bcrypt.compare(password, hashToCompare);
 
-  const isMatch = await user.comparePassword(password);
-  if (!isMatch) {
+  if (!user || !isMatch) {
     throw new AppError('Invalid email or password', 401);
   }
 

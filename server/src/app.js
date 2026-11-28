@@ -10,6 +10,11 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
+// Trust first proxy hop in production (e.g. Render/Railway/Nginx) so rate limiting sees real client IPs
+if (env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // Security headers
 app.use(helmet());
 
