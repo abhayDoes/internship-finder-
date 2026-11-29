@@ -17,7 +17,6 @@ npm-debug.log*
 
 # Test coverage
 coverage/
-
 # OS & editor files
 .DS_Store
 Thumbs.db
