@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   APPLICATION_STATUSES,
+  addApplicationContact,
   createApplication,
   deleteApplication,
   fetchApplications,
+  removeApplicationContact,
   reorderApplications,
   updateApplication,
 } from '../api/applicationsApi';
@@ -152,6 +154,38 @@ export function useReorderApplications({ onRollback } = {}) {
     },
     onSuccess: (serverApplications) => {
       queryClient.setQueryData(APPLICATIONS_QUERY_KEY, serverApplications);
+    },
+  });
+}
+
+export function useAddContact() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ applicationId, contact }) =>
+      addApplicationContact(applicationId, contact),
+    onSuccess: (updatedApplication) => {
+      queryClient.setQueryData(APPLICATIONS_QUERY_KEY, (prev = []) =>
+        prev.map((item) =>
+          item._id === updatedApplication._id ? updatedApplication : item
+        )
+      );
+    },
+  });
+}
+
+export function useRemoveContact() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ applicationId, contactId }) =>
+      removeApplicationContact(applicationId, contactId),
+    onSuccess: (updatedApplication) => {
+      queryClient.setQueryData(APPLICATIONS_QUERY_KEY, (prev = []) =>
+        prev.map((item) =>
+          item._id === updatedApplication._id ? updatedApplication : item
+        )
+      );
     },
   });
 }

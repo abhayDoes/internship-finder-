@@ -33,3 +33,15 @@ export async function reorderApplications(items) {
   const { data } = await apiClient.patch('/applications/reorder', { items });
   return data.applications;
 }
+
+export async function addApplicationContact(applicationId, contact) {
+  const { data } = await apiClient.post(`/applications/${applicationId}/contacts`, contact);
+  return data.application;
+}
+
+export async function removeApplicationContact(applicationId, contactId) {
+  const { data } = await apiClient.delete(
+    `/applications/${applicationId}/contacts/${contactId}`
+  );
+  return data.application;
+}

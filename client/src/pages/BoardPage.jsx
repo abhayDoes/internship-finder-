@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { getApiError } from '../api/client';
 import ApplicationFormModal from '../components/ApplicationFormModal';
+import CompanyDetailDrawer from '../components/CompanyDetailDrawer';
 import KanbanBoard from '../components/KanbanBoard';
 import Navbar from '../components/Navbar';
 import {
@@ -20,6 +21,7 @@ export default function BoardPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [rollbackMessage, setRollbackMessage] = useState('');
+  const [selectedApplicationId, setSelectedApplicationId] = useState(null);
   const [modalState, setModalState] = useState({
     isOpen: false,
     initialStatus: 'Saved',
@@ -32,6 +34,11 @@ export default function BoardPage() {
       setRollbackMessage(`Move failed (${message}). Board reverted to previous state.`);
     },
   });
+
+  const selectedApplication = useMemo(
+    () => applications.find((app) => app._id === selectedApplicationId) || null,
+    [applications, selectedApplicationId]
+  );
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const isFiltered = trimmedQuery.length > 0;
@@ -61,6 +68,10 @@ export default function BoardPage() {
     setModalState((prev) => ({ ...prev, isOpen: false }));
   }
 
+  function handleSelectCard(application) {
+    setSelectedApplicationId(application._id);
+  }
+
   function handleDragEnd(result) {
     if (isFiltered) return;
 
@@ -88,6 +99,9 @@ export default function BoardPage() {
 
   async function handleModalDelete(id) {
     await deleteMutation.mutateAsync(id);
+    if (selectedApplicationId === id) {
+      setSelectedApplicationId(null);
+    }
   }
 
   return (
@@ -162,11 +176,17 @@ export default function BoardPage() {
             applications={visibleApplications}
             isDragDisabled={isFiltered}
             onDragEnd={handleDragEnd}
-            onSelectApplication={openEditModal}
+            onSelectApplication={handleSelectCard}
             onAddForStatus={openCreateModal}
           />
         )}
       </main>
+
+      <CompanyDetailDrawer
+        application={selectedApplication}
+        onClose={() => setSelectedApplicationId(null)}
+        onEdit={openEditModal}
+      />
 
       <ApplicationFormModal
         isOpen={modalState.isOpen}

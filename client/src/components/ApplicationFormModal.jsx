@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { APPLICATION_STATUSES } from '../api/applicationsApi';
 import { getApiError } from '../api/client';
+import { useCompanyAutocomplete } from '../hooks/useCompanies';
 
 function toDateInputValue(dateValue) {
   if (!dateValue) return '';
@@ -29,11 +30,18 @@ export default function ApplicationFormModal({
   const [notes, setNotes] = useState('');
   const [errorState, setErrorState] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const { data: autocompleteData, isFetching: isAutocompleting } =
+    useCompanyAutocomplete(companyName, isOpen && showSuggestions);
+
+  const suggestions = autocompleteData?.suggestions || [];
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorState(null);
     setConfirmDelete(false);
+    setShowSuggestions(false);
 
     if (application) {
       setCompanyName(application.companyName || '');
@@ -87,6 +95,11 @@ export default function ApplicationFormModal({
     }
   }
 
+  function handleSelectSuggestion(name) {
+    setCompanyName(name);
+    setShowSuggestions(false);
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
@@ -126,19 +139,61 @@ export default function ApplicationFormModal({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
+            <div className="relative">
               <label htmlFor="app-company" className="block text-sm font-medium text-slate-300">
                 Company *
               </label>
-              <input
-                id="app-company"
-                type="text"
-                required
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Stripe"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              />
+              <div className="relative mt-1">
+                <input
+                  id="app-company"
+                  type="text"
+                  required
+                  autoComplete="off"
+                  value={companyName}
+                  onChange={(e) => {
+                    setCompanyName(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setShowSuggestions(false);
+                    }
+                  }}
+                  onBlur={() => {
+                    // Delay slightly so mousedown/click on a dropdown option fires first
+                    setTimeout(() => setShowSuggestions(false), 150);
+                  }}
+                  placeholder="Start typing company..."
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+                {isAutocompleting && (
+                  <span className="absolute right-2.5 top-2.5 text-[11px] text-slate-400">
+                    ...
+                  </span>
+                )}
+              </div>
+
+              {showSuggestions && suggestions.length > 0 && (
+                <ul
+                  role="listbox"
+                  className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-700 bg-slate-950 py-1 shadow-xl"
+                >
+                  {suggestions.map((item) => (
+                    <li key={item.name}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSelectSuggestion(item.name);
+                        }}
+                        className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-slate-200 hover:bg-indigo-600/20 hover:text-white cursor-pointer"
+                      >
+                        <span className="truncate">{item.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div>
