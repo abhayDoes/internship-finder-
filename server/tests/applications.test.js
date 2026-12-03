@@ -126,7 +126,24 @@ describe('Applications API (CRUD & Ownership)', () => {
     expect(savedOnly.body.applications.map((a) => a.companyName)).toEqual(['Figma', 'Stripe']);
   });
 
-  it('returns 400 for invalid ObjectId, 404 for missing ID, and 403 for another user application (IDOR)', async () => {
+  it('returns 400 for invalid URLs (non-http/https or malformed)', async () => {
+    const invalidUrls = ['javascript:alert(1)', 'ftp://files.example.com/job', 'https://'];
+
+    for (const jobUrl of invalidUrls) {
+      const res = await request(app)
+        .post('/api/applications')
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({
+          companyName: 'Stripe',
+          role: 'SWE Intern',
+          jobUrl,
+        });
+
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('returns 400 for invalid ObjectId, 404 for missing ID, and 404 for another user application (IDOR)', async () => {
     const created = await request(app)
       .post('/api/applications')
       .set('Authorization', `Bearer ${userAToken}`)
@@ -145,42 +162,45 @@ describe('Applications API (CRUD & Ownership)', () => {
       .set('Authorization', `Bearer ${userAToken}`);
     expect(notFoundRes.status).toBe(404);
 
-    // User B tries to read, update, and delete User A's application -> all must return 403
+    // User B tries to read, update, and delete User A's application -> all must return 404
     const getOther = await request(app)
       .get(`/api/applications/${appId}`)
       .set('Authorization', `Bearer ${userBToken}`);
-    expect(getOther.status).toBe(403);
+    expect(getOther.status).toBe(404);
 
     const patchOther = await request(app)
       .patch(`/api/applications/${appId}`)
       .set('Authorization', `Bearer ${userBToken}`)
       .send({ status: 'Offer' });
-    expect(patchOther.status).toBe(403);
+    expect(patchOther.status).toBe(404);
 
     const deleteOther = await request(app)
       .delete(`/api/applications/${appId}`)
       .set('Authorization', `Bearer ${userBToken}`);
-    expect(deleteOther.status).toBe(403);
+    expect(deleteOther.status).toBe(404);
   });
 
-  it('updates and deletes an owned application', async () => {
+  it('updates and deletes an owned application while enforcing PATCH field whitelist', async () => {
     const created = await request(app)
       .post('/api/applications')
       .set('Authorization', `Bearer ${userAToken}`)
       .send({ companyName: 'Notion', role: 'SWE Intern' });
 
     const appId = created.body.application._id;
+    const spoofedUserId = new mongoose.Types.ObjectId().toString();
 
     const updated = await request(app)
       .patch(`/api/applications/${appId}`)
       .set('Authorization', `Bearer ${userAToken}`)
       .send({
+        userId: spoofedUserId,
         status: 'Interview',
         appliedDate: '2026-11-15',
         notes: 'Phone screen scheduled',
       });
 
     expect(updated.status).toBe(200);
+    expect(updated.body.application.userId).toBe(userAId);
     expect(updated.body.application.status).toBe('Interview');
     expect(updated.body.application.notes).toBe('Phone screen scheduled');
 
@@ -195,7 +215,7 @@ describe('Applications API (CRUD & Ownership)', () => {
     expect(afterDelete.status).toBe(404);
   });
 
-  it('reorders owned applications across columns and blocks cross-user reorder with 403', async () => {
+  it('reorders owned applications across columns and blocks cross-user reorder with 404', async () => {
     const app1 = await request(app)
       .post('/api/applications')
       .set('Authorization', `Bearer ${userAToken}`)
@@ -232,10 +252,10 @@ describe('Applications API (CRUD & Ownership)', () => {
       .send({
         items: [{ id: otherApp.body.application._id, status: 'Rejected', order: 0 }],
       });
-    expect(forbiddenReorder.status).toBe(403);
+    expect(forbiddenReorder.status).toBe(404);
   });
 
-  it('adds and removes saved contacts on an owned application and enforces ownership', async () => {
+  it('adds and removes saved contacts on an owned application and enforces ownership with 404', async () => {
     const created = await request(app)
       .post('/api/applications')
       .set('Authorization', `Bearer ${userAToken}`)
@@ -247,7 +267,7 @@ describe('Applications API (CRUD & Ownership)', () => {
       .post(`/api/applications/${appId}/contacts`)
       .set('Authorization', `Bearer ${userBToken}`)
       .send({ name: 'Jane Recruiter', title: 'University Recruiter' });
-    expect(forbiddenAdd.status).toBe(403);
+    expect(forbiddenAdd.status).toBe(404);
 
     const addRes = await request(app)
       .post(`/api/applications/${appId}/contacts`)

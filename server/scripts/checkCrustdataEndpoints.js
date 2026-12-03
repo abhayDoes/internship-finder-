@@ -45,6 +45,18 @@ async function main() {
   for (const line of enabledPaths) {
     console.log(`  - ${line}`);
   }
+
+  const jobSearchEndpoint = endpoints.find((ep) => ep.path === '/job/search');
+  if (jobSearchEndpoint) {
+    console.log('\n=== /job/search Plan Details ===');
+    console.log({
+      status: jobSearchEndpoint.status,
+      rateLimitRpm: jobSearchEndpoint.effective_rate_limit_rpm,
+      creditsPerResult: jobSearchEndpoint.base_credits,
+      enabledFieldCount: jobSearchEndpoint.fields?.enabled?.length ?? 0,
+      disabledFieldCount: jobSearchEndpoint.fields?.disabled?.length ?? 0,
+    });
+  }
 }
 
 main().catch((err) => {

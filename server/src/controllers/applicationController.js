@@ -1,17 +1,35 @@
 const { Application } = require('../models/Application');
 const AppError = require('../utils/AppError');
 
+const ALLOWED_UPDATE_FIELDS = [
+  'companyName',
+  'role',
+  'status',
+  'appliedDate',
+  'jobUrl',
+  'notes',
+  'order',
+  'contacts',
+];
+
+function pickAllowedFields(source, allowedKeys) {
+  const result = {};
+  for (const key of allowedKeys) {
+    if (Object.prototype.hasOwnProperty.call(source, key)) {
+      result[key] = source[key];
+    }
+  }
+  return result;
+}
+
 /**
- * Fetches an application by ID and enforces that it belongs to the caller.
- * Distinguishes 404 (not found) from 403 (exists, owned by another user).
+ * Fetches an application by ID scoped to the caller.
+ * Returns 404 whether missing or owned by another user to prevent IDOR enumeration.
  */
 async function findOwnedApplication(applicationId, userId) {
-  const application = await Application.findById(applicationId);
+  const application = await Application.findOne({ _id: applicationId, userId });
   if (!application) {
     throw new AppError('Application not found', 404);
-  }
-  if (application.userId.toString() !== userId.toString()) {
-    throw new AppError('You do not have permission to access this application', 403);
   }
   return application;
 }
@@ -43,7 +61,10 @@ async function getApplication(req, res) {
  * Creates an application scoped strictly to req.user._id.
  */
 async function createApplication(req, res) {
-  const data = { ...req.body, userId: req.user._id };
+  const data = {
+    ...pickAllowedFields(req.body, ALLOWED_UPDATE_FIELDS),
+    userId: req.user._id,
+  };
 
   if (data.order === undefined) {
     const lastInColumn = await Application.findOne({
@@ -65,8 +86,9 @@ async function createApplication(req, res) {
  */
 async function updateApplication(req, res) {
   const application = await findOwnedApplication(req.params.id, req.user._id);
+  const safeUpdates = pickAllowedFields(req.body, ALLOWED_UPDATE_FIELDS);
 
-  Object.assign(application, req.body);
+  Object.assign(application, safeUpdates);
   await application.save();
 
   res.status(200).json({ application });
@@ -90,17 +112,13 @@ async function reorderApplications(req, res) {
   const { items } = req.body;
   const uniqueIds = [...new Set(items.map((item) => item.id))];
 
-  const existingDocs = await Application.find({ _id: { $in: uniqueIds } }).select('_id userId');
-  const docMap = new Map(existingDocs.map((doc) => [doc._id.toString(), doc]));
+  const existingDocs = await Application.find({
+    _id: { $in: uniqueIds },
+    userId: req.user._id,
+  }).select('_id');
 
-  for (const id of uniqueIds) {
-    const doc = docMap.get(id);
-    if (!doc) {
-      throw new AppError('Application not found', 404);
-    }
-    if (doc.userId.toString() !== req.user._id.toString()) {
-      throw new AppError('You do not have permission to access one or more applications', 403);
-    }
+  if (existingDocs.length !== uniqueIds.length) {
+    throw new AppError('Application not found', 404);
   }
 
   const operations = items.map((item) => ({

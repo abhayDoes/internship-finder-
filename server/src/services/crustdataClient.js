@@ -3,6 +3,50 @@ const AppError = require('../utils/AppError');
 const CRUSTDATA_BASE_URL = 'https://api.crustdata.com';
 const CRUSTDATA_API_VERSION = '2025-11-01';
 const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_BASE_DELAY_MS = 1000;
+const DEFAULT_MAX_DELAY_MS = 30000;
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Parses Retry-After header (seconds or HTTP-date) or Crustdata metadata.retry_after_seconds.
+ * Returns delay in milliseconds, or null if unavailable.
+ */
+function parseRetryAfterMs(headers, payload) {
+  const headerVal = headers?.get?.('retry-after');
+  if (headerVal !== null && headerVal !== undefined && String(headerVal).trim() !== '') {
+    const asSeconds = Number(headerVal);
+    if (Number.isFinite(asSeconds) && asSeconds >= 0) {
+      return asSeconds * 1000;
+    }
+    const asDateMs = Date.parse(headerVal);
+    if (Number.isFinite(asDateMs)) {
+      return Math.max(0, asDateMs - Date.now());
+    }
+  }
+
+  const metaSeconds = payload?.error?.metadata?.[0]?.retry_after_seconds;
+  if (Number.isFinite(metaSeconds) && metaSeconds >= 0) {
+    return metaSeconds * 1000;
+  }
+
+  return null;
+}
+
+/**
+ * Computes 429 retry delay using Retry-After when present, otherwise exponential backoff + jitter.
+ */
+function computeRetryDelayMs(attempt, headers, payload, { baseDelayMs, maxDelayMs }) {
+  const retryAfterMs = parseRetryAfterMs(headers, payload);
+  if (retryAfterMs !== null) {
+    return Math.min(retryAfterMs, maxDelayMs);
+  }
+  const exponential = baseDelayMs * 2 ** attempt;
+  const jitter = Math.floor(Math.random() * Math.max(1, Math.floor(baseDelayMs * 0.25)));
+  return Math.min(exponential + jitter, maxDelayMs);
+}
 
 /**
  * Extracts a safe, user-facing error message from Crustdata JSON responses.
@@ -71,9 +115,22 @@ function mapCrustdataHttpError(status, payload, headers) {
 
 /**
  * Performs an HTTP request against Crustdata using the shared base URL,
- * required version/auth headers, timeout guard, and error mapping.
+ * required version/auth headers, timeout guard, 429 exponential backoff retry,
+ * and clean error mapping.
  */
-async function request(method, path, { params, body, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+async function request(
+  method,
+  path,
+  {
+    params,
+    body,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    maxRetries = process.env.NODE_ENV === 'test' ? 0 : 3,
+    baseDelayMs = DEFAULT_BASE_DELAY_MS,
+    maxDelayMs = DEFAULT_MAX_DELAY_MS,
+    sleepFn = defaultSleep,
+  } = {}
+) {
   // Always read CRUSTDATA_API_KEY from process.env (validated at startup via env.js in non-test modes).
   const apiKey = (process.env.CRUSTDATA_API_KEY || '').trim();
   if (!apiKey) {
@@ -91,53 +148,66 @@ async function request(method, path, { params, body, timeoutMs = DEFAULT_TIMEOUT
     }
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
   const headers = {
     authorization: `Bearer ${apiKey}`,
     'x-api-version': CRUSTDATA_API_VERSION,
     accept: 'application/json',
   };
 
-  const fetchOptions = {
-    method: method.toUpperCase(),
-    headers,
-    signal: controller.signal,
-  };
-
+  let serializedBody;
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
-    fetchOptions.body = JSON.stringify(body);
+    serializedBody = JSON.stringify(body);
   }
 
-  let response;
-  try {
-    response = await fetch(url.toString(), fetchOptions);
-  } catch (err) {
-    if (err.name === 'AbortError') {
-      throw new AppError('Crustdata API request timed out. Please try again.', 504);
-    }
-    throw new AppError('Unable to reach Crustdata API.', 502);
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  const contentType = response.headers?.get?.('content-type') || '';
-  let payload = null;
-  if (contentType.includes('application/json')) {
+    const fetchOptions = {
+      method: method.toUpperCase(),
+      headers,
+      signal: controller.signal,
+      ...(serializedBody !== undefined ? { body: serializedBody } : {}),
+    };
+
+    let response;
     try {
-      payload = await response.json();
-    } catch {
-      payload = null;
+      response = await fetch(url.toString(), fetchOptions);
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        throw new AppError('Crustdata API request timed out. Please try again.', 504);
+      }
+      throw new AppError('Unable to reach Crustdata API.', 502);
+    } finally {
+      clearTimeout(timeoutId);
     }
-  }
 
-  if (!response.ok) {
+    const contentType = response.headers?.get?.('content-type') || '';
+    let payload = null;
+    if (contentType.includes('application/json')) {
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+    }
+
+    if (response.ok) {
+      return payload;
+    }
+
+    if (response.status === 429 && attempt < maxRetries) {
+      const delayMs = computeRetryDelayMs(attempt, response.headers, payload, {
+        baseDelayMs,
+        maxDelayMs,
+      });
+      await sleepFn(delayMs);
+      continue;
+    }
+
     throw mapCrustdataHttpError(response.status, payload, response.headers);
   }
-
-  return payload;
 }
 
 function get(path, options = {}) {
@@ -152,6 +222,8 @@ module.exports = {
   CRUSTDATA_BASE_URL,
   CRUSTDATA_API_VERSION,
   DEFAULT_TIMEOUT_MS,
+  parseRetryAfterMs,
+  computeRetryDelayMs,
   request,
   get,
   post,

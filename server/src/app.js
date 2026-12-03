@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -7,6 +9,7 @@ const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const applicationRoutes = require('./routes/applicationRoutes');
 const companyRoutes = require('./routes/companyRoutes');
+const jobRoutes = require('./routes/jobRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -16,8 +19,17 @@ if (env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
 
-// Security headers
-app.use(helmet());
+// Security headers (allow HTTPS images for company logos/avatars served from Crustdata/S3)
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': ["'self'", 'data:', 'https:'],
+      },
+    },
+  })
+);
 
 // Restrict CORS strictly to the configured frontend origin
 app.use(
@@ -49,6 +61,19 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/companies', companyRoutes);
+app.use('/api/jobs', jobRoutes);
+
+// In containerized production builds, serve the compiled Vite frontend when present
+const publicDir = path.resolve(__dirname, '../public');
+if (env.NODE_ENV === 'production' && fs.existsSync(path.join(publicDir, 'index.html'))) {
+  app.use(express.static(publicDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) {
+      return next();
+    }
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  });
+}
 
 // 404 and central error handlers must stay registered after all routes
 app.use(notFoundHandler);

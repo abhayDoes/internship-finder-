@@ -31,6 +31,16 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((val) => (val && val.trim() !== '' ? val.trim() : undefined)),
+  // Scheduled Crustdata /job/search sync configuration
+  SYNC_MAX_REQUESTS: z.coerce.number().int().min(1).max(100).default(5),
+  SYNC_PAGE_SIZE: z.coerce.number().int().min(1).max(100).default(25),
+  SYNC_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  SYNC_STALE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  SYNC_CRON_SCHEDULE: z.string().min(1).default('0 */6 * * *'),
+  SYNC_CRON_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
 });
 
 const parsed = envSchema.safeParse(process.env);

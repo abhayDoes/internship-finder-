@@ -23,12 +23,22 @@ const objectIdString = (label = 'ID') =>
     message: `Invalid ${label}`,
   });
 
+function isValidHttpUrl(value) {
+  if (value === '') return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 const optionalHttpUrl = (maxLen = 500) =>
   z
     .string()
     .trim()
     .max(maxLen)
-    .refine((val) => val === '' || /^https?:\/\/.+/.test(val), {
+    .refine(isValidHttpUrl, {
       message: 'Must be a valid http:// or https:// URL',
     });
 

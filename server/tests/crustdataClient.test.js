@@ -103,6 +103,59 @@ describe('crustdataClient & CompanyCache', () => {
     });
   });
 
+  it('retries 429 responses with exponential backoff and succeeds when a retry returns 200', async () => {
+    const sleepCalls = [];
+    const sleepFn = jest.fn(async (ms) => {
+      sleepCalls.push(ms);
+    });
+
+    global.fetch
+      .mockReturnValueOnce(mockJsonResponse(429, { error: { type: 'rate_limit_error' } }))
+      .mockReturnValueOnce(
+        mockJsonResponse(429, {
+          error: { type: 'rate_limit_error', metadata: [{ retry_after_seconds: 2 }] },
+        })
+      )
+      .mockReturnValueOnce(mockJsonResponse(200, { job_listings: [{ crustdata_job_id: 1 }] }));
+
+    const data = await crustdataClient.post(
+      '/job/search',
+      { limit: 1 },
+      { maxRetries: 3, baseDelayMs: 50, maxDelayMs: 5000, sleepFn }
+    );
+
+    expect(data).toEqual({ job_listings: [{ crustdata_job_id: 1 }] });
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(sleepFn).toHaveBeenCalledTimes(2);
+    // Attempt 0 uses exponential backoff (~50ms + jitter), attempt 1 honors retry_after_seconds (2000ms)
+    expect(sleepCalls[0]).toBeGreaterThanOrEqual(50);
+    expect(sleepCalls[0]).toBeLessThan(100);
+    expect(sleepCalls[1]).toBe(2000);
+  });
+
+  it('throws 429 after exhausting all retries', async () => {
+    const sleepFn = jest.fn(async () => {});
+
+    global.fetch
+      .mockReturnValueOnce(mockJsonResponse(429, { error: { type: 'rate_limit_error' } }))
+      .mockReturnValueOnce(mockJsonResponse(429, { error: { type: 'rate_limit_error' } }))
+      .mockReturnValueOnce(mockJsonResponse(429, { error: { type: 'rate_limit_error' } }));
+
+    await expect(
+      crustdataClient.post(
+        '/job/search',
+        { limit: 1 },
+        { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 100, sleepFn }
+      )
+    ).rejects.toMatchObject({
+      statusCode: 429,
+      message: expect.stringContaining('rate limit'),
+    });
+
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(sleepFn).toHaveBeenCalledTimes(2);
+  });
+
   it('fails with 503 when CRUSTDATA_API_KEY is missing without calling fetch', async () => {
     delete process.env.CRUSTDATA_API_KEY;
 
