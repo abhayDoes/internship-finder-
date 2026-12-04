@@ -4,7 +4,7 @@ const { z } = require('zod');
 const { requireAuth } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const asyncHandler = require('../utils/asyncHandler');
-const { listJobs, getJobById } = require('../controllers/jobController');
+const { listJobs, getJobById, saveJobAsApplication } = require('../controllers/jobController');
 
 const router = express.Router();
 
@@ -44,5 +44,6 @@ router.use(requireAuth);
 
 router.get('/', validate({ query: listJobsQuerySchema }), asyncHandler(listJobs));
 router.get('/:id', validate({ params: jobIdParamSchema }), asyncHandler(getJobById));
+router.post('/:id/save', validate({ params: jobIdParamSchema }), asyncHandler(saveJobAsApplication));
 
 module.exports = router;

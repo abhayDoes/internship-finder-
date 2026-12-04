@@ -2,15 +2,18 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const app = require('../src/app');
 const { Job } = require('../src/models/Job');
+const { Application } = require('../src/models/Application');
 const { connectTestDB, clearTestDB, closeTestDB } = require('./helpers/testDb');
 
-describe('Jobs Discover API (GET /api/jobs & GET /api/jobs/:id)', () => {
+describe('Jobs Discover API (GET /api/jobs, GET /api/jobs/:id, POST /api/jobs/:id/save)', () => {
   let token;
+  let userId;
+  let secondToken;
   let now;
 
   beforeAll(async () => {
     await connectTestDB();
-    await Job.syncIndexes();
+    await Promise.all([Job.syncIndexes(), Application.syncIndexes()]);
   });
 
   beforeEach(async () => {
@@ -21,6 +24,14 @@ describe('Jobs Discover API (GET /api/jobs & GET /api/jobs/:id)', () => {
       password: 'Password123!',
     });
     token = authRes.body.token;
+    userId = authRes.body.user._id;
+
+    const secondAuth = await request(app).post('/api/auth/register').send({
+      name: 'Second Student',
+      email: 'second@example.com',
+      password: 'Password123!',
+    });
+    secondToken = secondAuth.body.token;
 
     const daysAgo = (n) => new Date(now.getTime() - n * 24 * 60 * 60 * 1000);
 
@@ -180,5 +191,71 @@ describe('Jobs Discover API (GET /api/jobs & GET /api/jobs/:id)', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(detail.status).toBe(200);
     expect(detail.body.job.description).toBe('Work on payments APIs.');
+    expect(detail.body.job.isSaved).toBe(false);
+  });
+
+  describe('POST /api/jobs/:id/save', () => {
+    it('requires authentication and validates job ID / existence (401, 400, 404)', async () => {
+      const jobDoc = await Job.findOne({ crustdataJobId: 'job-1' });
+
+      const unauthRes = await request(app).post(`/api/jobs/${jobDoc._id}/save`);
+      expect(unauthRes.status).toBe(401);
+
+      const badIdRes = await request(app)
+        .post('/api/jobs/not-valid/save')
+        .set('Authorization', `Bearer ${token}`);
+      expect(badIdRes.status).toBe(400);
+
+      const missingId = new mongoose.Types.ObjectId().toString();
+      const missingRes = await request(app)
+        .post(`/api/jobs/${missingId}/save`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(missingRes.status).toBe(404);
+    });
+
+    it('saves a job as a Saved application scoped to the logged-in user and rejects duplicates (409)', async () => {
+      const jobDoc = await Job.findOne({ crustdataJobId: 'job-1' });
+      const spoofedUserId = new mongoose.Types.ObjectId().toString();
+
+      const saveRes = await request(app)
+        .post(`/api/jobs/${jobDoc._id}/save`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ userId: spoofedUserId, status: 'Offer' });
+
+      expect(saveRes.status).toBe(201);
+      expect(saveRes.body.application).toMatchObject({
+        userId,
+        sourceJobId: jobDoc._id.toString(),
+        companyName: 'Stripe',
+        role: 'Software Engineer Intern',
+        status: 'Saved',
+        order: 0,
+      });
+
+      // Duplicate save by the same user must return 409
+      const dupRes = await request(app)
+        .post(`/api/jobs/${jobDoc._id}/save`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(dupRes.status).toBe(409);
+
+      // Feed reflects isSaved: true for user 1, false for user 2
+      const user1Feed = await request(app)
+        .get('/api/jobs')
+        .set('Authorization', `Bearer ${token}`);
+      const savedInFeed1 = user1Feed.body.jobs.find((j) => j.crustdataJobId === 'job-1');
+      expect(savedInFeed1.isSaved).toBe(true);
+
+      const user2Feed = await request(app)
+        .get('/api/jobs')
+        .set('Authorization', `Bearer ${secondToken}`);
+      const savedInFeed2 = user2Feed.body.jobs.find((j) => j.crustdataJobId === 'job-1');
+      expect(savedInFeed2.isSaved).toBe(false);
+
+      // Another user can independently save the same job
+      const user2Save = await request(app)
+        .post(`/api/jobs/${jobDoc._id}/save`)
+        .set('Authorization', `Bearer ${secondToken}`);
+      expect(user2Save.status).toBe(201);
+    });
   });
 });

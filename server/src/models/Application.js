@@ -54,6 +54,11 @@ const applicationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    sourceJobId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Job',
+      default: null,
+    },
     companyName: {
       type: String,
       required: [true, 'Company name is required'],
@@ -112,6 +117,15 @@ const applicationSchema = new mongoose.Schema(
 
 // Supports fast Kanban column queries scoped to a single user
 applicationSchema.index({ userId: 1, status: 1, order: 1 });
+
+// Prevent a user from saving the same Discover job more than once (ignores manual apps where sourceJobId is null)
+applicationSchema.index(
+  { userId: 1, sourceJobId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { sourceJobId: { $type: 'objectId' } },
+  }
+);
 
 module.exports = {
   Application: mongoose.model('Application', applicationSchema),

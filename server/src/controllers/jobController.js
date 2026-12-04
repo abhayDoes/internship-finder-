@@ -1,4 +1,5 @@
 const { Job } = require('../models/Job');
+const { Application } = require('../models/Application');
 const AppError = require('../utils/AppError');
 
 const COMPANY_SIZE_RANGES = {
@@ -68,7 +69,7 @@ async function listJobs(req, res) {
   const sortOrder = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
   const skip = (page - 1) * limit;
 
-  const [jobs, total] = await Promise.all([
+  const [rawJobs, total] = await Promise.all([
     Job.find(filter)
       .select('-description')
       .sort(sortOrder)
@@ -77,6 +78,23 @@ async function listJobs(req, res) {
       .lean(),
     Job.countDocuments(filter),
   ]);
+
+  const jobIds = rawJobs.map((job) => job._id);
+  const savedApps =
+    jobIds.length > 0
+      ? await Application.find({
+          userId: req.user._id,
+          sourceJobId: { $in: jobIds },
+        })
+          .select('sourceJobId')
+          .lean()
+      : [];
+
+  const savedSet = new Set(savedApps.map((app) => app.sourceJobId.toString()));
+  const jobs = rawJobs.map((job) => ({
+    ...job,
+    isSaved: savedSet.has(job._id.toString()),
+  }));
 
   res.status(200).json({
     jobs,
@@ -98,11 +116,68 @@ async function getJobById(req, res) {
   if (!job) {
     throw new AppError('Job not found', 404);
   }
-  res.status(200).json({ job });
+
+  const existingSaved = await Application.findOne({
+    userId: req.user._id,
+    sourceJobId: job._id,
+  })
+    .select('_id')
+    .lean();
+
+  res.status(200).json({
+    job: {
+      ...job,
+      isSaved: Boolean(existingSaved),
+    },
+  });
+}
+
+/**
+ * POST /api/jobs/:id/save
+ * Creates an Application in status "Saved" for the authenticated user.
+ * Prevents duplicate saves of the same job for the same user.
+ */
+async function saveJobAsApplication(req, res) {
+  const job = await Job.findById(req.params.id).lean();
+  if (!job) {
+    throw new AppError('Job not found', 404);
+  }
+
+  const existing = await Application.findOne({
+    userId: req.user._id,
+    sourceJobId: job._id,
+  });
+  if (existing) {
+    throw new AppError('Job is already saved to your board', 409);
+  }
+
+  const lastInSaved = await Application.findOne({
+    userId: req.user._id,
+    status: 'Saved',
+  })
+    .sort({ order: -1 })
+    .select('order')
+    .lean();
+
+  const nextOrder = lastInSaved ? lastInSaved.order + 1 : 0;
+
+  const application = await Application.create({
+    userId: req.user._id,
+    sourceJobId: job._id,
+    companyName: job.companyName,
+    role: job.title,
+    status: 'Saved',
+    jobUrl: job.url || '',
+    notes: job.location ? `Location: ${job.location}` : '',
+    order: nextOrder,
+  });
+
+  res.status(201).json({ application });
 }
 
 module.exports = {
   COMPANY_SIZE_RANGES,
   listJobs,
   getJobById,
+  saveJobAsApplication,
 };
