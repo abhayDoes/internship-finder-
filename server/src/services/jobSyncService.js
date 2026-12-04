@@ -1,6 +1,9 @@
 const env = require('../config/env');
 const crustdataClient = require('./crustdataClient');
 const { Job } = require('../models/Job');
+const { SyncLog } = require('../models/SyncLog');
+
+let syncInFlight = false;
 
 // Whole-word boundary check prevents matching "internal", "international", "internet", etc.
 const INTERN_TITLE_REGEX = /\b(intern|internship|interns|co-op)\b/i;
@@ -219,6 +222,55 @@ async function syncInternshipJobs({
   };
 }
 
+/**
+ * Executes syncInternshipJobs with an overlap guard and persists a SyncLog audit record.
+ */
+async function runLoggedJobSync({ trigger = 'manual', ...syncOptions } = {}) {
+  if (syncInFlight) {
+    return { skipped: true, reason: 'Sync already in progress' };
+  }
+
+  syncInFlight = true;
+  const startedAt = new Date();
+  const logDoc = await SyncLog.create({
+    trigger,
+    status: 'running',
+    startedAt,
+  });
+
+  try {
+    const summary = await syncInternshipJobs({ closeStale: true, ...syncOptions });
+    const finishedAt = new Date();
+
+    await SyncLog.findByIdAndUpdate(logDoc._id, {
+      $set: {
+        status: 'success',
+        finishedAt,
+        ...summary,
+      },
+    });
+
+    return {
+      skipped: false,
+      logId: logDoc._id.toString(),
+      ...summary,
+    };
+  } catch (err) {
+    const finishedAt = new Date();
+    await SyncLog.findByIdAndUpdate(logDoc._id, {
+      $set: {
+        status: 'failed',
+        finishedAt,
+        durationMs: finishedAt.getTime() - startedAt.getTime(),
+        errorMessage: err.message || 'Unknown sync error',
+      },
+    });
+    throw err;
+  } finally {
+    syncInFlight = false;
+  }
+}
+
 module.exports = {
   INTERN_TITLE_REGEX,
   CREDITS_PER_JOB_RESULT,
@@ -228,4 +280,5 @@ module.exports = {
   buildInternshipFilters,
   closeStaleJobs,
   syncInternshipJobs,
+  runLoggedJobSync,
 };

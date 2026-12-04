@@ -1,6 +1,10 @@
 const env = require('./config/env');
 const { connectDB, disconnectDB } = require('./config/db');
 const app = require('./app');
+const {
+  startJobSyncScheduler,
+  stopJobSyncScheduler,
+} = require('./jobs/jobSyncScheduler');
 
 let server;
 
@@ -10,10 +14,13 @@ async function startServer() {
   server = app.listen(env.PORT, () => {
     console.log(`InternRadar server listening on port ${env.PORT} (${env.NODE_ENV})`);
   });
+
+  startJobSyncScheduler();
 }
 
 async function shutdown(signal) {
   console.log(`${signal} received, shutting down gracefully...`);
+  stopJobSyncScheduler();
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
