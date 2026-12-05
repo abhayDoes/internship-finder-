@@ -36,6 +36,17 @@ const envSchema = z.object({
   SYNC_PAGE_SIZE: z.coerce.number().int().min(1).max(100).default(25),
   SYNC_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(90).default(14),
   SYNC_STALE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  SYNC_COUNTRY: z.string().trim().default('India'),
+  SYNC_CATEGORIES: z
+    .string()
+    .trim()
+    .default('Engineering,Engineering and Information Technology,Product,Design')
+    .transform((val) =>
+      val
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    ),
   SYNC_CRON_SCHEDULE: z.string().min(1).default('0 */6 * * *'),
   SYNC_CRON_ENABLED: z
     .enum(['true', 'false'])

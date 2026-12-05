@@ -43,7 +43,8 @@ describe('Jobs Discover API (GET /api/jobs, GET /api/jobs/:id, POST /api/jobs/:i
         workplaceType: 'Hybrid',
         companyHeadcountRange: '5001-10000',
         companyHeadcountTotal: 8500,
-        location: 'San Francisco, CA',
+        location: 'Bengaluru, Karnataka',
+        locationCountry: 'India',
         description: 'Work on payments APIs.',
         postedAt: daysAgo(1),
         lastSeenAt: now,
@@ -56,7 +57,8 @@ describe('Jobs Discover API (GET /api/jobs, GET /api/jobs/:id, POST /api/jobs/:i
         workplaceType: 'Remote',
         companyHeadcountRange: '1001-5000',
         companyHeadcountTotal: 1500,
-        location: 'New York, NY',
+        location: 'Mumbai, Maharashtra',
+        locationCountry: 'India',
         description: 'Build canvas tools.',
         postedAt: daysAgo(3),
         lastSeenAt: now,
@@ -69,7 +71,8 @@ describe('Jobs Discover API (GET /api/jobs, GET /api/jobs/:id, POST /api/jobs/:i
         workplaceType: 'On-site',
         companyHeadcountRange: '51-200',
         companyHeadcountTotal: 120,
-        location: 'Seattle, WA',
+        location: 'Hyderabad, Telangana',
+        locationCountry: 'India',
         description: 'Train ML models.',
         postedAt: daysAgo(12),
         lastSeenAt: now,
@@ -83,10 +86,25 @@ describe('Jobs Discover API (GET /api/jobs, GET /api/jobs/:id, POST /api/jobs/:i
         companyHeadcountRange: '11-50',
         companyHeadcountTotal: 30,
         location: 'Remote',
+        locationCountry: 'India',
         description: 'Expired role.',
         postedAt: daysAgo(20),
         lastSeenAt: daysAgo(10),
         status: 'closed',
+      },
+      {
+        crustdataJobId: 'job-us-only',
+        title: 'US Only SWE Intern',
+        companyName: 'USCorp',
+        workplaceType: 'Remote',
+        companyHeadcountRange: '5001-10000',
+        companyHeadcountTotal: 7000,
+        location: 'San Francisco, CA',
+        locationCountry: 'United States',
+        description: 'Requires US work authorization.',
+        postedAt: daysAgo(1),
+        lastSeenAt: now,
+        status: 'open',
       },
     ]);
   });
@@ -127,8 +145,15 @@ describe('Jobs Discover API (GET /api/jobs, GET /api/jobs/:id, POST /api/jobs/:i
     expect(kwRes.status).toBe(200);
     expect(kwRes.body.jobs.map((j) => j.crustdataJobId)).toEqual(['job-1']);
 
+    // Student abbreviation "swe" expands to match "Software Engineer Intern"
+    const sweRes = await request(app)
+      .get('/api/jobs?q=swe')
+      .set('Authorization', `Bearer ${token}`);
+    expect(sweRes.status).toBe(200);
+    expect(sweRes.body.jobs.map((j) => j.crustdataJobId)).toEqual(['job-1']);
+
     const locRes = await request(app)
-      .get('/api/jobs?location=new%20york')
+      .get('/api/jobs?location=mumbai')
       .set('Authorization', `Bearer ${token}`);
     expect(locRes.status).toBe(200);
     expect(locRes.body.jobs.map((j) => j.crustdataJobId)).toEqual(['job-2']);

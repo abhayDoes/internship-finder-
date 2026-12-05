@@ -49,10 +49,10 @@ describe('Job model & jobSyncService (Crustdata mocked)', () => {
         },
       },
       location: {
-        raw: 'San Francisco, CA, United States',
-        city: 'San Francisco',
-        state: 'California',
-        country: 'United States',
+        raw: 'Bengaluru, Karnataka, India',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        country: 'India',
         ...(overrides.location || {}),
       },
       content: {
@@ -106,6 +106,16 @@ describe('Job model & jobSyncService (Crustdata mocked)', () => {
     expect(
       isInternshipListing(
         makeRawJob({ job_details: { title: 'Internet Marketing Lead', employment_type: '' } })
+      )
+    ).toBe(false);
+
+    // Must exclude non-India jobs when country is India
+    expect(
+      isInternshipListing(
+        makeRawJob({
+          job_details: { title: 'Software Engineer Intern', employment_type: 'intern' },
+          location: { raw: 'Sydney, Australia', country: 'Australia' },
+        })
       )
     ).toBe(false);
   });

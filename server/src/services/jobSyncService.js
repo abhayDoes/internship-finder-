@@ -34,10 +34,10 @@ const SYNC_JOB_FIELDS = [
 ];
 
 /**
- * Checks whether a Crustdata job record is an internship using either
- * the structured job_details.employment_type field or whole-word title matching.
+ * Checks whether a Crustdata job record is an internship eligible for the target country
+ * using structured employment_type / whole-word title matching and country matching.
  */
-function isInternshipListing(rawJob) {
+function isInternshipListing(rawJob, { country = env.SYNC_COUNTRY } = {}) {
   if (!rawJob || !rawJob.crustdata_job_id) {
     return false;
   }
@@ -50,11 +50,23 @@ function isInternshipListing(rawJob) {
     return false;
   }
 
-  if (employmentType === 'intern') {
-    return true;
+  const isIntern = employmentType === 'intern' || INTERN_TITLE_REGEX.test(title);
+  if (!isIntern) {
+    return false;
   }
 
-  return INTERN_TITLE_REGEX.test(title);
+  if (country) {
+    const target = country.trim().toLowerCase();
+    const jobCountry = (rawJob.location?.country || '').trim().toLowerCase();
+    const rawLoc = (rawJob.location?.raw || '').trim().toLowerCase();
+    const matchesCountry =
+      jobCountry === target || (!jobCountry && rawLoc.includes(target));
+    if (!matchesCountry) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -97,26 +109,48 @@ function mapCrustdataJobToDoc(rawJob, seenAt = new Date()) {
 }
 
 /**
- * Builds the POST /job/search filter query for recent internship listings.
+ * Builds the POST /job/search filter query for recent internship listings in the target country/categories.
  */
-function buildInternshipFilters(lookbackDays = env.SYNC_LOOKBACK_DAYS) {
+function buildInternshipFilters(
+  lookbackDays = env.SYNC_LOOKBACK_DAYS,
+  country = env.SYNC_COUNTRY,
+  categories = env.SYNC_CATEGORIES
+) {
   const sinceDate = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
   const sinceDateStr = sinceDate.toISOString().slice(0, 10);
 
+  const conditions = [
+    { field: 'metadata.date_added', type: '=>', value: sinceDateStr },
+    {
+      op: 'or',
+      conditions: [
+        { field: 'job_details.employment_type', type: '=', value: 'intern' },
+        { field: 'job_details.title', type: '[.]', value: 'intern' },
+        { field: 'job_details.title', type: '[.]', value: 'internship' },
+        { field: 'job_details.title', type: '[.]', value: 'co-op' },
+      ],
+    },
+  ];
+
+  if (country && country.trim()) {
+    conditions.push({
+      field: 'location.country',
+      type: '=',
+      value: country.trim(),
+    });
+  }
+
+  if (Array.isArray(categories) && categories.length > 0) {
+    conditions.push({
+      field: 'job_details.category',
+      type: 'in',
+      value: categories,
+    });
+  }
+
   return {
     op: 'and',
-    conditions: [
-      { field: 'metadata.date_added', type: '=>', value: sinceDateStr },
-      {
-        op: 'or',
-        conditions: [
-          { field: 'job_details.employment_type', type: '=', value: 'intern' },
-          { field: 'job_details.title', type: '[.]', value: 'intern' },
-          { field: 'job_details.title', type: '[.]', value: 'internship' },
-          { field: 'job_details.title', type: '[.]', value: 'co-op' },
-        ],
-      },
-    ],
+    conditions,
   };
 }
 
@@ -142,10 +176,12 @@ async function syncInternshipJobs({
   maxResults = maxRequests * pageSize,
   lookbackDays = env.SYNC_LOOKBACK_DAYS,
   staleDays = env.SYNC_STALE_DAYS,
+  country = env.SYNC_COUNTRY,
+  categories = env.SYNC_CATEGORIES,
   closeStale = true,
 } = {}) {
   const startedAt = new Date();
-  const filters = buildInternshipFilters(lookbackDays);
+  const filters = buildInternshipFilters(lookbackDays, country, categories);
 
   let cursor = undefined;
   let requestsMade = 0;
@@ -179,7 +215,7 @@ async function syncInternshipJobs({
 
     const docs = [];
     for (const rawJob of listings) {
-      if (isInternshipListing(rawJob)) {
+      if (isInternshipListing(rawJob, { country })) {
         matchedCount += 1;
         docs.push(mapCrustdataJobToDoc(rawJob, startedAt));
       } else {

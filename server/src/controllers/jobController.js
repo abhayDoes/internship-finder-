@@ -1,3 +1,4 @@
+const env = require('../config/env');
 const { Job } = require('../models/Job');
 const { Application } = require('../models/Application');
 const AppError = require('../utils/AppError');
@@ -15,8 +16,52 @@ const SORT_OPTIONS = {
   headcount: { companyHeadcountTotal: -1, postedAt: -1 },
 };
 
+const TOKEN_SYNONYMS = {
+  swe: ['swe', 'software', 'developer'],
+  fe: ['fe', 'frontend', 'front-end'],
+  be: ['be', 'backend', 'back-end'],
+  fs: ['fs', 'full stack', 'fullstack'],
+  ml: ['ml', 'machine learning'],
+  ai: ['ai', 'artificial intelligence', 'genai'],
+  ds: ['ds', 'data science', 'data scientist'],
+  pm: ['pm', 'product manager', 'product management'],
+};
+
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildTokenMatchCondition(token) {
+  const normalized = token.toLowerCase();
+  const terms = TOKEN_SYNONYMS[normalized] || [token];
+  const regexes = terms.map((term) => new RegExp(escapeRegex(term), 'i'));
+
+  return {
+    $or: regexes.flatMap((regex) => [
+      { title: regex },
+      { companyName: regex },
+      { category: regex },
+    ]),
+  };
+}
+
+function buildExcerpt(rawDescription, maxLen = 175) {
+  if (!rawDescription || typeof rawDescription !== 'string') return '';
+  const cleaned = rawDescription
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#x[0-9a-f]+;/gi, ' ')
+    .replace(/&#\d+;/g, ' ')
+    .replace(/&(nbsp|amp|lt|gt|quot|apos);/gi, (_m, ent) => {
+      const map = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+      return map[ent.toLowerCase()] || ' ';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (cleaned.length <= maxLen) return cleaned;
+  const sliced = cleaned.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim()}...`;
 }
 
 /**
@@ -27,6 +72,7 @@ async function listJobs(req, res) {
   const {
     q,
     location,
+    country = env.SYNC_COUNTRY,
     workplaceType,
     companySize,
     days,
@@ -36,19 +82,28 @@ async function listJobs(req, res) {
     limit = 20,
   } = req.query;
 
-  const filter = {};
+  const baseFilter = {};
 
   if (status !== 'all') {
-    filter.status = status;
+    baseFilter.status = status;
+  }
+
+  if (country && country.toLowerCase() !== 'all') {
+    baseFilter.locationCountry = new RegExp(`^${escapeRegex(country)}$`, 'i');
   }
 
   if (q) {
-    filter.$text = { $search: q };
+    const tokens = q.split(/\s+/).filter(Boolean);
+    if (tokens.length > 0) {
+      baseFilter.$and = tokens.map(buildTokenMatchCondition);
+    }
   }
 
   if (location) {
-    filter.location = { $regex: escapeRegex(location), $options: 'i' };
+    baseFilter.location = { $regex: escapeRegex(location), $options: 'i' };
   }
+
+  const filter = { ...baseFilter };
 
   if (workplaceType) {
     filter.workplaceType = workplaceType;
@@ -69,15 +124,44 @@ async function listJobs(req, res) {
   const sortOrder = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
   const skip = (page - 1) * limit;
 
-  const [rawJobs, total] = await Promise.all([
-    Job.find(filter)
-      .select('-description')
-      .sort(sortOrder)
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-    Job.countDocuments(filter),
-  ]);
+  const nowMs = Date.now();
+  const [rawJobs, total, workplaceAgg, headcountAgg, day1Count, day7Count, day14Count, day30Count] =
+    await Promise.all([
+      Job.find(filter)
+        .sort(sortOrder)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Job.countDocuments(filter),
+      Job.aggregate([
+        { $match: baseFilter },
+        { $group: { _id: '$workplaceType', count: { $sum: 1 } } },
+      ]),
+      Job.aggregate([
+        { $match: baseFilter },
+        { $group: { _id: '$companyHeadcountRange', count: { $sum: 1 } } },
+      ]),
+      Job.countDocuments({ ...baseFilter, postedAt: { $gte: new Date(nowMs - 1 * 86400000) } }),
+      Job.countDocuments({ ...baseFilter, postedAt: { $gte: new Date(nowMs - 7 * 86400000) } }),
+      Job.countDocuments({ ...baseFilter, postedAt: { $gte: new Date(nowMs - 14 * 86400000) } }),
+      Job.countDocuments({ ...baseFilter, postedAt: { $gte: new Date(nowMs - 30 * 86400000) } }),
+    ]);
+
+  const workplaceFacets = {};
+  workplaceAgg.forEach((row) => {
+    if (row._id) workplaceFacets[row._id] = row.count;
+  });
+
+  const headcountCounts = {};
+  headcountAgg.forEach((row) => {
+    if (row._id) headcountCounts[row._id] = row.count;
+  });
+
+  const companySizeFacets = {
+    startup: COMPANY_SIZE_RANGES.startup.reduce((sum, r) => sum + (headcountCounts[r] || 0), 0),
+    mid: COMPANY_SIZE_RANGES.mid.reduce((sum, r) => sum + (headcountCounts[r] || 0), 0),
+    enterprise: COMPANY_SIZE_RANGES.enterprise.reduce((sum, r) => sum + (headcountCounts[r] || 0), 0),
+  };
 
   const jobIds = rawJobs.map((job) => job._id);
   const savedApps =
@@ -91,9 +175,10 @@ async function listJobs(req, res) {
       : [];
 
   const savedSet = new Set(savedApps.map((app) => app.sourceJobId.toString()));
-  const jobs = rawJobs.map((job) => ({
-    ...job,
-    isSaved: savedSet.has(job._id.toString()),
+  const jobs = rawJobs.map(({ description, ...rest }) => ({
+    ...rest,
+    excerpt: buildExcerpt(description),
+    isSaved: savedSet.has(rest._id.toString()),
   }));
 
   res.status(200).json({
@@ -103,6 +188,16 @@ async function listJobs(req, res) {
       limit,
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+    facets: {
+      workplaceType: workplaceFacets,
+      companySize: companySizeFacets,
+      days: {
+        1: day1Count,
+        7: day7Count,
+        14: day14Count,
+        30: day30Count,
+      },
     },
   });
 }

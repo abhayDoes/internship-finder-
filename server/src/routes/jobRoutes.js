@@ -25,6 +25,7 @@ const COMPANY_SIZE_VALUES = [
 const listJobsQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   location: z.string().trim().max(120).optional(),
+  country: z.string().trim().max(80).optional(),
   workplaceType: z.enum(['Remote', 'Hybrid', 'On-site']).optional(),
   companySize: z.enum(COMPANY_SIZE_VALUES).optional(),
   days: z.coerce.number().int().min(1).max(365).optional(),

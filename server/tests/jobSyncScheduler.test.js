@@ -44,7 +44,7 @@ describe('SyncLog, runLoggedJobSync & Cron Scheduler', () => {
             url: 'https://vercel.com/jobs/777',
           },
           company: { basic_info: { name: 'Vercel', primary_domain: 'vercel.com' } },
-          location: { raw: 'Remote' },
+          location: { raw: 'Bengaluru, India', country: 'India' },
           metadata: { date_added: new Date().toISOString() },
         },
       ],
