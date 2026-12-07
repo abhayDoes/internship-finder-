@@ -102,20 +102,21 @@ export default function ApplicationFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="app-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+      <div className="ir-enter w-full max-w-lg rounded-2xl border border-white/15 bg-[#1a1a1a] p-6 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 id="app-modal-title" className="text-lg font-semibold text-white">
-            {isEditing ? 'Edit Application' : 'Add Application'}
+          <h2 id="app-modal-title" className="text-lg font-medium tracking-[-0.02em] text-white">
+            {isEditing ? 'Edit application' : 'Add application'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+            aria-label="Close modal"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-sm text-[#9a9a9a] hover:bg-[#242424] hover:text-white cursor-pointer"
           >
             ✕
           </button>
@@ -124,7 +125,7 @@ export default function ApplicationFormModal({
         {errorState && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200"
+            className="mt-4 rounded-[8px] border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200"
           >
             <p className="font-medium">{errorState.message}</p>
             {errorState.errors.length > 0 && (
@@ -137,13 +138,13 @@ export default function ApplicationFormModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="relative">
-              <label htmlFor="app-company" className="block text-sm font-medium text-slate-300">
+              <label htmlFor="app-company" className="block text-[13px] font-medium text-[#d4d4d4]">
                 Company *
               </label>
-              <div className="relative mt-1">
+              <div className="relative mt-1.5">
                 <input
                   id="app-company"
                   type="text"
@@ -160,14 +161,13 @@ export default function ApplicationFormModal({
                     }
                   }}
                   onBlur={() => {
-                    // Delay slightly so mousedown/click on a dropdown option fires first
                     setTimeout(() => setShowSuggestions(false), 150);
                   }}
                   placeholder="Start typing company..."
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="ir-input w-full px-3 py-2"
                 />
                 {isAutocompleting && (
-                  <span className="absolute right-2.5 top-2.5 text-[11px] text-slate-400">
+                  <span className="absolute right-2.5 top-2.5 font-mono text-xs text-[#9a9a9a]">
                     ...
                   </span>
                 )}
@@ -176,7 +176,7 @@ export default function ApplicationFormModal({
               {showSuggestions && suggestions.length > 0 && (
                 <ul
                   role="listbox"
-                  className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-700 bg-slate-950 py-1 shadow-xl"
+                  className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-[8px] border border-white/15 bg-[#121212] py-1 shadow-xl"
                 >
                   {suggestions.map((item) => (
                     <li key={item.name}>
@@ -186,7 +186,7 @@ export default function ApplicationFormModal({
                           e.preventDefault();
                           handleSelectSuggestion(item.name);
                         }}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-slate-200 hover:bg-indigo-600/20 hover:text-white cursor-pointer"
+                        className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-[#e5e5e5] hover:bg-[#dafa9c]/15 hover:text-[#dafa9c] cursor-pointer"
                       >
                         <span className="truncate">{item.name}</span>
                       </button>
@@ -197,7 +197,7 @@ export default function ApplicationFormModal({
             </div>
 
             <div>
-              <label htmlFor="app-role" className="block text-sm font-medium text-slate-300">
+              <label htmlFor="app-role" className="block text-[13px] font-medium text-[#d4d4d4]">
                 Role *
               </label>
               <input
@@ -206,22 +206,22 @@ export default function ApplicationFormModal({
                 required
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                placeholder="SWE Intern"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                placeholder="Software Engineer Intern"
+                className="ir-input mt-1.5 w-full px-3 py-2"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="app-status" className="block text-sm font-medium text-slate-300">
+              <label htmlFor="app-status" className="block text-[13px] font-medium text-[#d4d4d4]">
                 Stage
               </label>
               <select
                 id="app-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="ir-input mt-1.5 w-full px-3 py-2"
               >
                 {APPLICATION_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -232,22 +232,22 @@ export default function ApplicationFormModal({
             </div>
 
             <div>
-              <label htmlFor="app-date" className="block text-sm font-medium text-slate-300">
-                Applied Date
+              <label htmlFor="app-date" className="block text-[13px] font-medium text-[#d4d4d4]">
+                Applied date
               </label>
               <input
                 id="app-date"
                 type="date"
                 value={appliedDate}
                 onChange={(e) => setAppliedDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="ir-input mt-1.5 w-full px-3 py-2"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="app-url" className="block text-sm font-medium text-slate-300">
-              Job Posting URL
+            <label htmlFor="app-url" className="block text-[13px] font-medium text-[#d4d4d4]">
+              Job posting URL
             </label>
             <input
               id="app-url"
@@ -255,12 +255,12 @@ export default function ApplicationFormModal({
               value={jobUrl}
               onChange={(e) => setJobUrl(e.target.value)}
               placeholder="https://company.com/careers/intern"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="ir-input mt-1.5 w-full px-3 py-2"
             />
           </div>
 
           <div>
-            <label htmlFor="app-notes" className="block text-sm font-medium text-slate-300">
+            <label htmlFor="app-notes" className="block text-[13px] font-medium text-[#d4d4d4]">
               Notes
             </label>
             <textarea
@@ -269,7 +269,7 @@ export default function ApplicationFormModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Referral details, recruiter contact, interview prep..."
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="ir-input mt-1.5 w-full px-3 py-2"
             />
           </div>
 
@@ -279,7 +279,7 @@ export default function ApplicationFormModal({
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition cursor-pointer ${
+                className={`min-h-[42px] rounded-[8px] px-3.5 text-sm font-medium transition cursor-pointer ${
                   confirmDelete
                     ? 'bg-rose-600 text-white hover:bg-rose-500'
                     : 'border border-rose-500/40 text-rose-300 hover:bg-rose-500/10'
@@ -288,7 +288,7 @@ export default function ApplicationFormModal({
                 {isDeleting
                   ? 'Deleting...'
                   : confirmDelete
-                    ? 'Confirm Delete'
+                    ? 'Confirm delete'
                     : 'Delete'}
               </button>
             ) : (
@@ -299,14 +299,14 @@ export default function ApplicationFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-700 px-3.5 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
+                className="ir-btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
+                className="ir-btn-primary"
               >
                 {isSubmitting
                   ? 'Saving...'

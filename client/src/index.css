@@ -1,1 +1,241 @@
 @import "tailwindcss";
+
+:root {
+  --p-bg: #0f0f0f;
+  --p-surface: #1a1a1a;
+  --p-surface-2: #222222;
+  --p-ink: #ffffff;
+  --p-muted: #9a9a9a;
+  --p-line: rgba(255, 255, 255, 0.11);
+  --p-line-strong: rgba(255, 255, 255, 0.22);
+  --p-accent: #dafa9c;
+  --p-accent-ink: #0f0f0f;
+  --p-action: #dafa9c;
+  --p-action-ink: #0f0f0f;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme {
+  --font-sans: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--p-bg);
+  color: var(--p-ink);
+  font-family: var(--font-text);
+}
+
+/* Accessible instant focus ring in the action colour */
+:focus-visible {
+  outline: 2px solid var(--p-action);
+  outline-offset: 2px;
+}
+
+/* Single system controls: 44px touch target, 8px soft radius, crisp hover/press */
+.ir-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 8px;
+  background-color: var(--p-accent);
+  color: var(--p-accent-ink);
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-ui), background-color 150ms var(--ease-ui), opacity 150ms var(--ease-ui);
+}
+
+.ir-btn-primary:hover:not(:disabled) {
+  background-color: #e6ffaf;
+  transform: translateY(-1px);
+}
+
+.ir-btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.ir-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ir-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background-color: var(--p-surface);
+  border: 1px solid var(--p-line);
+  color: var(--p-ink);
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-ui), border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui);
+}
+
+.ir-btn-secondary:hover:not(:disabled) {
+  background-color: var(--p-surface-2);
+  border-color: var(--p-line-strong);
+  transform: translateY(-1px);
+}
+
+.ir-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.ir-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ir-card {
+  border-radius: 12px;
+  background-color: var(--p-surface);
+  border: 1px solid var(--p-line);
+  transition: transform 180ms var(--ease-ui), border-color 180ms var(--ease-ui), background-color 180ms var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ir-card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: var(--p-line-strong);
+    background-color: #1f1f1f;
+  }
+}
+
+.ir-input {
+  min-height: 42px;
+  border-radius: 8px;
+  background-color: #121212;
+  border: 1px solid var(--p-line);
+  color: var(--p-ink);
+  font-size: 14px;
+  transition: border-color 140ms var(--ease-ui), box-shadow 140ms var(--ease-ui);
+}
+
+.ir-input::placeholder {
+  color: #707070;
+}
+
+.ir-input:focus {
+  outline: none;
+  border-color: var(--p-accent);
+  box-shadow: 0 0 0 3px rgba(218, 250, 156, 0.16);
+}
+
+@keyframes irFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ir-enter {
+  animation: irFadeUp 420ms var(--ease-enter) both;
+}
+
+/* Subtle spatial dot matrix for 3D visual framing */
+.ir-dot-matrix {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Cursor-reactive hardware edge sheen on bento surfaces */
+.ir-spotlight-card {
+  position: relative;
+  border-radius: 16px;
+  background-color: var(--p-surface);
+  border: 1px solid var(--p-line);
+  overflow: hidden;
+  transition: border-color 180ms var(--ease-ui), transform 180ms var(--ease-ui);
+}
+
+.ir-spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(218, 250, 156, 0.1),
+    transparent 60%
+  );
+  transition: opacity 220ms var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ir-spotlight-card:hover {
+    border-color: rgba(218, 250, 156, 0.28);
+  }
+  .ir-spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Scroll reveal helper */
+.ir-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 520ms var(--ease-enter), transform 520ms var(--ease-enter);
+}
+
+.ir-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes irTicker {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ir-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: irTicker 34s linear infinite;
+}
+
+.ir-ticker-wrap:hover .ir-ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ir-enter,
+  .ir-ticker-track {
+    animation: none;
+  }
+  .ir-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ir-btn-primary,
+  .ir-btn-secondary,
+  .ir-card,
+  .ir-spotlight-card {
+    transition: none;
+  }
+}

@@ -105,37 +105,37 @@ export default function BoardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-[#f6f7f9] text-[#111111]">
       <Navbar />
 
-      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
+        <div className="ir-enter mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Internship Pipeline
+            <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#111111]">
+              Application board
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              {applications.length}{' '}
-              {applications.length === 1 ? 'application' : 'applications'} tracked across 6 stages.
+            <p className="mt-1.5 text-[15px] text-[#4b5563]">
+              <span className="font-mono font-semibold text-[#111111]">{applications.length}</span>{' '}
+              {applications.length === 1 ? 'application' : 'applications'} tracked across six stages.
               {isFiltered && ' Clear search filter to drag cards.'}
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter company or role..."
               aria-label="Filter applications"
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:w-64"
+              className="h-10 w-full rounded-[8px] border border-[#d1d5db] bg-white px-3.5 text-sm text-[#111111] placeholder:text-[#9ca3af] focus:border-[#111111] focus:outline-none sm:w-64"
             />
             <button
               type="button"
               onClick={() => openCreateModal('Saved')}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 cursor-pointer shrink-0"
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-[8px] bg-[#111111] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#262626] cursor-pointer"
             >
-              + Add Application
+              Add application
             </button>
           </div>
         </div>
@@ -143,13 +143,13 @@ export default function BoardPage() {
         {rollbackMessage && (
           <div
             role="alert"
-            className="mb-4 flex items-center justify-between rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+            className="mb-5 flex items-center justify-between rounded-[8px] border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800"
           >
             <span>{rollbackMessage}</span>
             <button
               type="button"
               onClick={() => setRollbackMessage('')}
-              className="ml-4 text-xs font-medium text-rose-300 hover:text-white cursor-pointer"
+              className="ml-4 text-[13px] font-medium text-rose-700 hover:text-rose-950 cursor-pointer"
             >
               Dismiss
             </button>
@@ -157,16 +157,16 @@ export default function BoardPage() {
         )}
 
         {isLoading ? (
-          <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/40 text-sm text-slate-400">
+          <div className="flex h-64 items-center justify-center rounded-xl border border-[#e5e7eb] bg-white text-sm text-[#6b7280]">
             Loading your applications...
           </div>
         ) : isError ? (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-sm text-rose-200">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 p-6 text-sm text-rose-900">
             <p className="font-medium">{getApiError(error).message}</p>
             <button
               type="button"
               onClick={() => refetch()}
-              className="mt-3 rounded-lg border border-rose-400/40 px-3 py-1.5 text-xs font-medium hover:bg-rose-500/20 cursor-pointer"
+              className="mt-4 h-9 rounded-[8px] border border-rose-300 bg-white px-4 text-xs font-medium text-rose-900 hover:bg-rose-100 cursor-pointer"
             >
               Retry
             </button>
