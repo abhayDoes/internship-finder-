@@ -48,7 +48,7 @@ app.use(
         return callback(null, true);
       }
       // On Vercel deployments, allow deployed *.vercel.app frontends and previews cleanly
-      if (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)) {
+      if (process.env.VERCEL && /^https:\/\/[^/]+\.vercel\.app$/i.test(normalized)) {
         return callback(null, true);
       }
       return callback(new AppError('Origin not allowed by CORS', 403));
@@ -90,10 +90,11 @@ async function ensureDatabaseConnection(_req, _res, next) {
   try {
     await connectDB();
     return next();
-  } catch {
+  } catch (err) {
+    const safeReason = (err?.message || 'Unknown error').replace(/:\/\/[^@]+@/g, '://***@');
     return next(
       new AppError(
-        'Database connection unavailable. Check MONGO_URI and MongoDB Atlas network access.',
+        `Database connection unavailable (${err?.name || 'Error'}: ${safeReason}). Check MONGO_URI and MongoDB Atlas Network Access (0.0.0.0/0).`,
         503
       )
     );

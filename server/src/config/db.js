@@ -19,7 +19,7 @@ async function connectDB(uri = env.MONGO_URI) {
 
   connectionPromise = mongoose
     .connect(uri, {
-      serverSelectionTimeoutMS: 8000,
+      serverSelectionTimeoutMS: 4500,
     })
     .then((conn) => {
       if (env.NODE_ENV !== 'test') {
