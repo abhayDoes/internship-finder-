@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { getApiError } from '../api/client';
+import AuthShell3D from '../components/AuthShell3D';
 import { useAuth } from '../hooks/useAuth';
 
 export default function RegisterPage() {
@@ -14,7 +15,7 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!isLoading && isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/discover" replace />;
   }
 
   async function handleSubmit(e) {
@@ -24,7 +25,7 @@ export default function RegisterPage() {
 
     try {
       await register({ name, email, password });
-      navigate('/', { replace: true });
+      navigate('/discover', { replace: true });
     } catch (err) {
       setErrorState(getApiError(err));
     } finally {
@@ -33,24 +34,25 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-950 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <div className="mb-6">
-          <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
-            IR
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-            Create your account
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Start organizing applications, referrals, and company insights.
-          </p>
-        </div>
+    <AuthShell3D>
+      <div className="mb-6">
+        <img
+          src="/launchpad-logo.jpg"
+          alt="Launchpad logo"
+          className="h-12 w-12 rounded-[12px] object-cover border border-white/15"
+        />
+        <h1 className="mt-5 text-2xl font-medium tracking-[-0.03em] text-white">
+          Create your account
+        </h1>
+        <p className="mt-1.5 text-sm text-[#9a9a9a]">
+          Discover internships, save roles to your board, and research teams.
+        </p>
+      </div>
 
         {errorState && (
           <div
             role="alert"
-            className="mb-5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+            className="mb-5 rounded-[8px] border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
           >
             <p className="font-medium">{errorState.message}</p>
             {errorState.errors.length > 0 && (
@@ -65,7 +67,7 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="register-name" className="block text-sm font-medium text-slate-300">
+            <label htmlFor="register-name" className="block text-[13px] font-medium text-[#d4d4d4]">
               Full name
             </label>
             <input
@@ -77,13 +79,13 @@ export default function RegisterPage() {
               autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Alex Rivera"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              placeholder="Aarav Sharma"
+              className="ir-input mt-1.5 w-full px-3.5 py-2.5"
             />
           </div>
 
           <div>
-            <label htmlFor="register-email" className="block text-sm font-medium text-slate-300">
+            <label htmlFor="register-email" className="block text-[13px] font-medium text-[#d4d4d4]">
               Email
             </label>
             <input
@@ -93,13 +95,13 @@ export default function RegisterPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@university.edu"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              placeholder="aarav@university.edu"
+              className="ir-input mt-1.5 w-full px-3.5 py-2.5"
             />
           </div>
 
           <div>
-            <label htmlFor="register-password" className="block text-sm font-medium text-slate-300">
+            <label htmlFor="register-password" className="block text-[13px] font-medium text-[#d4d4d4]">
               Password
             </label>
             <input
@@ -112,27 +114,26 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 8 characters"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="ir-input mt-1.5 w-full px-3.5 py-2.5"
             />
-            <p className="mt-1 text-xs text-slate-500">Must be 8–72 characters.</p>
+            <p className="mt-1.5 text-[13px] text-[#9a9a9a]">8–72 characters.</p>
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="ir-btn-primary w-full"
           >
             {submitting ? 'Creating account...' : 'Create account'}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
-          Already have an account?{' '}
-          <Link to="/login" className="font-medium text-indigo-400 hover:text-indigo-300">
+        <p className="mt-6 text-center text-sm text-[#9a9a9a]">
+          Already registered?{' '}
+          <Link to="/login" className="font-medium text-[#dafa9c] underline-offset-4 hover:underline">
             Sign in
           </Link>
         </p>
-      </div>
-    </main>
+    </AuthShell3D>
   );
 }

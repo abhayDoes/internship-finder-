@@ -1,42 +1,82 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { TOKEN_STORAGE_KEY } from '../api/client';
 import { fetchCurrentUser, loginUser, registerUser } from '../api/authApi';
+
+export const USER_STORAGE_KEY = 'internradar_user';
+
+function readStoredUser() {
+  try {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredUser(user) {
+  try {
+    if (user) {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
-  const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY));
-  const [isLoading, setIsLoading] = useState(() =>
-    Boolean(localStorage.getItem(TOKEN_STORAGE_KEY))
+  const [user, setUser] = useState(() =>
+    localStorage.getItem(TOKEN_STORAGE_KEY) ? readStoredUser() : null
   );
+  const [isLoading, setIsLoading] = useState(() => {
+    const hasToken = Boolean(localStorage.getItem(TOKEN_STORAGE_KEY));
+    return hasToken && !readStoredUser();
+  });
+  const skipNextHydrateRef = useRef(false);
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+    writeStoredUser(null);
     setToken(null);
     setUser(null);
     queryClient.clear();
   }, [queryClient]);
 
-  // Verify stored JWT on app mount so page refreshes restore user state safely
+  // Verify stored JWT against the API on mount/token restore without wiping on transient network errors
   useEffect(() => {
     let isMounted = true;
 
     async function hydrateUser() {
       if (!token) {
+        if (isMounted) {
+          writeStoredUser(null);
+          setUser(null);
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      if (skipNextHydrateRef.current) {
+        skipNextHydrateRef.current = false;
         if (isMounted) setIsLoading(false);
         return;
       }
 
       try {
         const data = await fetchCurrentUser();
-        if (isMounted) {
+        if (isMounted && data?.user) {
+          writeStoredUser(data.user);
           setUser(data.user);
         }
-      } catch {
-        if (isMounted) {
+      } catch (err) {
+        const status = err?.response?.status;
+        if (isMounted && (status === 401 || status === 403)) {
           clearSession();
         }
       } finally {
@@ -66,17 +106,23 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials) => {
     const data = await loginUser(credentials);
+    skipNextHydrateRef.current = true;
     localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+    writeStoredUser(data.user);
     setToken(data.token);
     setUser(data.user);
+    setIsLoading(false);
     return data.user;
   }, []);
 
   const register = useCallback(async (payload) => {
     const data = await registerUser(payload);
+    skipNextHydrateRef.current = true;
     localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+    writeStoredUser(data.user);
     setToken(data.token);
     setUser(data.user);
+    setIsLoading(false);
     return data.user;
   }, []);
 
