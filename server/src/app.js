@@ -26,9 +26,6 @@ const allowedOrigins = env.CLIENT_ORIGIN.split(',')
   .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
-const isDefaultLocalCorsOnly =
-  allowedOrigins.length === 1 && allowedOrigins[0] === 'http://localhost:5173';
-
 // Security headers (allow HTTPS images for company logos/avatars served from Crustdata/S3)
 app.use(
   helmet({
@@ -50,12 +47,8 @@ app.use(
       if (allowedOrigins.includes(normalized)) {
         return callback(null, true);
       }
-      // On Vercel before custom CLIENT_ORIGIN is configured, allow deployed *.vercel.app frontends
-      if (
-        process.env.VERCEL &&
-        isDefaultLocalCorsOnly &&
-        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)
-      ) {
+      // On Vercel deployments, allow deployed *.vercel.app frontends and previews cleanly
+      if (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)) {
         return callback(null, true);
       }
       return callback(new AppError('Origin not allowed by CORS', 403));
@@ -73,7 +66,14 @@ if (env.NODE_ENV === 'development') {
 app.use(express.json({ limit: '10kb' }));
 
 // Health check endpoint to verify server availability
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (req, res) => {
+  if (req.query.checkDb === '1' && env.NODE_ENV !== 'test' && mongoose.connection.readyState !== 1) {
+    try {
+      await connectDB();
+    } catch {
+      // Leave dbConnected as false cleanly
+    }
+  }
   res.status(200).json({
     status: 'ok',
     environment: env.NODE_ENV,
