@@ -26,6 +26,9 @@ const allowedOrigins = env.CLIENT_ORIGIN.split(',')
   .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
+const isDefaultLocalCorsOnly =
+  allowedOrigins.length === 1 && allowedOrigins[0] === 'http://localhost:5173';
+
 // Security headers (allow HTTPS images for company logos/avatars served from Crustdata/S3)
 app.use(
   helmet({
@@ -45,6 +48,14 @@ app.use(
       if (!origin) return callback(null, true);
       const normalized = origin.trim().replace(/\/+$/, '');
       if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      // On Vercel before custom CLIENT_ORIGIN is configured, allow deployed *.vercel.app frontends
+      if (
+        process.env.VERCEL &&
+        isDefaultLocalCorsOnly &&
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)
+      ) {
         return callback(null, true);
       }
       return callback(new AppError('Origin not allowed by CORS', 403));
