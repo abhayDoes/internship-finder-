@@ -10,25 +10,45 @@
 
 ---
 
-## Screenshots
+## Demo Screenshots
 
 ### Landing Experience & Interactive 3D Pipeline Radar
-![Launchpad 3D Landing Hero](docs/screenshots/landing-hero.png)
+![Launchpad 3D Landing Hero](./docs/screenshots/landing-hero.png)
 
-### Interactive Demo Workspace
-![Launchpad Interactive Workspace Preview](docs/screenshots/landing-workspace.png)
+### Discover & Application Tracking Showcase
 
-### Discover Internships Feed
-![Launchpad Discover Internships Feed](docs/screenshots/discover-feed.png)
-
-### Structured Role Highlights Drawer
-![Launchpad Job Detail Drawer](docs/screenshots/job-detail-drawer.png)
-
-### 6-Stage Application Kanban Board
-![Launchpad Kanban Application Board](docs/screenshots/kanban-board.png)
-
-### 3D Split Sign-In Experience
-![Launchpad 3D Sign-In Page](docs/screenshots/login-3d.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Discover Internships Feed</strong><br /><br />
+      <img src="./docs/screenshots/discover-feed.png" alt="Discover Internships Feed" />
+    </td>
+    <td width="50%" align="center">
+      <strong>Structured Role Highlights Drawer</strong><br /><br />
+      <img src="./docs/screenshots/job-detail-drawer.png" alt="Job Detail Drawer" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <strong>6-Stage Application Kanban Board</strong><br /><br />
+      <img src="./docs/screenshots/kanban-board.png" alt="Kanban Application Board" />
+    </td>
+    <td width="50%" align="center">
+      <strong>Company Intelligence &amp; People Drawer</strong><br /><br />
+      <img src="./docs/screenshots/company-intel-drawer.png" alt="Company Intelligence Drawer" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Interactive Landing Sandbox</strong><br /><br />
+      <img src="./docs/screenshots/landing-workspace.png" alt="Landing Interactive Workspace" />
+    </td>
+    <td width="50%" align="center">
+      <strong>3D Split Sign-In Experience</strong><br /><br />
+      <img src="./docs/screenshots/login-3d.png" alt="3D Split Sign-In Page" />
+    </td>
+  </tr>
+</table>
 
 ---
 
