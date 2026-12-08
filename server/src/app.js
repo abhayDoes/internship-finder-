@@ -4,7 +4,10 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
+const mongoose = require('mongoose');
 const env = require('./config/env');
+const { connectDB } = require('./config/db');
+const AppError = require('./utils/AppError');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const applicationRoutes = require('./routes/applicationRoutes');
@@ -14,10 +17,14 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
-// Trust first proxy hop in production (e.g. Render/Railway/Nginx) so rate limiting sees real client IPs
-if (env.NODE_ENV === 'production') {
+// Trust first proxy hop in production / Vercel / EC2 Nginx so rate limiting sees real client IPs
+if (env.NODE_ENV === 'production' || process.env.VERCEL) {
   app.set('trust proxy', 1);
 }
+
+const allowedOrigins = env.CLIENT_ORIGIN.split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 // Security headers (allow HTTPS images for company logos/avatars served from Crustdata/S3)
 app.use(
@@ -31,10 +38,17 @@ app.use(
   })
 );
 
-// Restrict CORS strictly to the configured frontend origin
+// Restrict CORS to configured frontend origin(s), ignoring trailing slash differences
 app.use(
   cors({
-    origin: env.CLIENT_ORIGIN,
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const normalized = origin.trim().replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new AppError('Origin not allowed by CORS', 403));
+    },
     credentials: true,
   })
 );
@@ -52,18 +66,38 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({
     status: 'ok',
     environment: env.NODE_ENV,
+    dbConnected: mongoose.connection.readyState === 1,
     timestamp: new Date().toISOString(),
   });
 });
 
-// API routes
-app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/applications', applicationRoutes);
-app.use('/api/companies', companyRoutes);
-app.use('/api/jobs', jobRoutes);
+// Ensure MongoDB connection is established on serverless cold starts before hitting DB routes
+async function ensureDatabaseConnection(_req, _res, next) {
+  if (env.NODE_ENV === 'test' || mongoose.connection.readyState === 1) {
+    return next();
+  }
+  try {
+    await connectDB();
+    return next();
+  } catch {
+    return next(
+      new AppError(
+        'Database connection unavailable. Check MONGO_URI and MongoDB Atlas network access.',
+        503
+      )
+    );
+  }
+}
 
-// In containerized production builds, serve the compiled Vite frontend when present
+// API routes
+app.use('/api/auth', ensureDatabaseConnection, authRoutes);
+app.use('/api/users', ensureDatabaseConnection, userRoutes);
+app.use('/api/applications', ensureDatabaseConnection, applicationRoutes);
+app.use('/api/companies', ensureDatabaseConnection, companyRoutes);
+app.use('/api/jobs', ensureDatabaseConnection, jobRoutes);
+
+// In containerized production builds, serve the compiled Vite frontend when present;
+// otherwise return a crisp API root payload so "/" never 404s on backend-only deployments.
 const publicDir = path.resolve(__dirname, '../public');
 if (env.NODE_ENV === 'production' && fs.existsSync(path.join(publicDir, 'index.html'))) {
   app.use(express.static(publicDir));
@@ -72,6 +106,14 @@ if (env.NODE_ENV === 'production' && fs.existsSync(path.join(publicDir, 'index.h
       return next();
     }
     return res.sendFile(path.join(publicDir, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      status: 'ok',
+      service: 'Launchpad API',
+      health: '/api/health',
+    });
   });
 }
 

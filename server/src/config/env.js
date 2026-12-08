@@ -25,7 +25,26 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().min(1).default('7d'),
   LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-  CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL').default('http://localhost:5173'),
+  CLIENT_ORIGIN: z
+    .string()
+    .trim()
+    .default('http://localhost:5173')
+    .refine(
+      (val) =>
+        val
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .every((origin) => {
+            try {
+              const parsed = new URL(origin);
+              return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+            } catch {
+              return false;
+            }
+          }),
+      'CLIENT_ORIGIN must contain valid http(s) URL(s)'
+    ),
   // Optional until Crustdata integration in Step 4; trimmed so empty strings become undefined.
   CRUSTDATA_API_KEY: z
     .string()
