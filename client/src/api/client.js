@@ -3,7 +3,7 @@ import axios from 'axios';
 export const TOKEN_STORAGE_KEY = 'internradar_token';
 
 const DEFAULT_API_URL = import.meta.env.PROD
-  ? 'https://internship-finder-omega-five.vercel.app/api'
+  ? '/api'
   : 'http://localhost:5000/api';
 
 const apiClient = axios.create({
